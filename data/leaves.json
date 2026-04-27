@@ -1,0 +1,16 @@
+[
+  {
+    "employee_id": 1,
+    "from": "2025-12-05",
+    "to": "2025-12-07",
+    "reason": "Medical",
+    "status": "Approved"
+  },
+  {
+    "employee_id": 2,
+    "from": "2025-12-10",
+    "to": "2025-12-12",
+    "reason": "Vacation",
+    "status": "Pending"
+  }
+]

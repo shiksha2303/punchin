@@ -1,0 +1,14 @@
+[
+  {
+    "employee_id": 1,
+    "face_data": "face_encoding_string_1"
+  },
+  {
+    "employee_id": 2,
+    "face_data": "face_encoding_string_2"
+  },
+  {
+    "employee_id": 3,
+    "face_data": "face_encoding_string_3"
+  }
+]

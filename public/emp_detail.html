@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Employee Details</title>
+</head>
+<body style="font-family:Inter; padding:20px;">
+    <h2>Employee Details</h2>
+    <table border="1" cellpadding="10">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>ID</th>
+                <th>Department</th>
+                <th>Email</th>
+            </tr>
+        </thead>
+        <tbody id="data"></tbody>
+    </table>
+
+<script>
+fetch("/employees-data")
+    .then(res => res.json())
+    .then(data => {
+        let html = "";
+        data.forEach(emp => {
+            html += `
+                <tr>
+                    <td>${emp.name}</td>
+                    <td>${emp.id}</td>
+                    <td>${emp.department}</td>
+                    <td>${emp.email}</td>
+                </tr>`;
+        });
+        document.getElementById("data").innerHTML = html;
+    });
+</script>
+</body>
+</html>

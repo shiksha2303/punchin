@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>PunchIn | Face Login (face-api.js)</title>
+
+  <!-- Bootstrap + Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+
+  <!-- Google Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <!-- face-api -->
+  <script defer src="https://cdn.jsdelivr.net/npm/face-api.js"></script>
+
+  <style>
+    /* --- original theme preserved (colors, sizes) --- */
+    body { font-family: 'Poppins', sans-serif; background: linear-gradient(135deg,#1f1c2c,#928dab); min-height:100vh; margin:0; }
+    .landing-card { width:420px; margin:60px auto; background: rgba(255,255,255,0.06); padding:28px; border-radius:18px; text-align:center; color:#fff; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+    .login-card { width:380px; margin:30px auto; background: rgba(255,255,255,0.08); padding:30px; border-radius:18px; color:#fff; }
+    input.form-control { background: rgba(255,255,255,0.12); border: none; color: #fff; }
+    .camera-popup { position: fixed; top:0; left:0; width:100%; height:100%; display:flex; align-items:center; justify-content:center; background: rgba(0,0,0,0.75); z-index:9999; }
+    .camera-box { width:420px; background:#0f0f10; padding:18px; border-radius:12px; text-align:center; }
+    .camera-box video { width:100%; height: auto; border-radius:10px; background:#000; display:block; }
+    .small-muted { color:#cfcfcf; font-size:0.9rem; }
+    .btn-register { background: linear-gradient(90deg,#00b894,#00d4ff); color:#fff; border:none; }
+    .btn-login-face { background: linear-gradient(90deg,#007bff,#0047b3); color:#fff; border:none; }
+    .logo { width:90px; margin-bottom:10px; }
+    .hero-img { width:100%; border-radius:15px; margin-top:15px; }
+    .popup-title { color:#cfe9ff; margin-bottom:8px; font-weight:600; }
+    .popup-footer { color:#bfbfbf; margin-top:10px; font-size:0.95rem; }
+    /* small screens */
+    @media (max-width:480px) {
+      .landing-card, .login-card, .camera-box { width: 92%; padding:16px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- LANDING -->
+  <div class="landing-card shadow-lg" id="landingCard">
+    <img src="https://png.pngtree.com/png-vector/20220824/ourmid/pngtree-property-and-construction-logo-design-for-business-creative-office-logo-vector-png-image_38878840.png" class="logo mb-2" alt="logo">
+    <h1 class="fw-bold">PunchIn Portal</h1>
+    <p class="small-muted">Effortless attendance — test face login below</p>
+    <img src="https://icm.aexp-static.com/content/dam/contenthub/us/en/ach-images/2023/10/small-office-header.jpg" class="hero-img">
+    <div class="mt-3">
+      <button class="btn btn-register w-100 mb-2" onclick="showEmployeeLogin()">Employee Login</button>
+      <button class="btn btn-outline-light w-100" onclick="showAdminLogin()">Admin Login</button>
+    </div>
+  </div>
+
+  <!-- EMPLOYEE LOGIN -->
+  <div id="employeeLogin" class="login-card shadow-lg" style="display:none;">
+    <h3>Employee Login</h3>
+    <div class="mb-2">
+      <input id="empEmail" type="email" class="form-control" placeholder="Enter Email">
+    </div>
+    <div class="mb-2">
+      <input id="empPassword" type="password" class="form-control" placeholder="Enter Password">
+    </div>
+
+    <div class="d-grid gap-2">
+      <button class="btn btn-light" onclick="employeeLogin()">Login (password)</button>
+      <button id="btnFaceLogin" class="btn btn-login-face" onclick="openFacePopupForLogin()"><i class="bi bi-camera-fill"></i> Login with Face</button>
+      <button id="btnRegisterFace" class="btn btn-outline-light" onclick="openFacePopupForRegister()">Register Face</button>
+    </div>
+
+    <p class="mt-3" style="cursor:pointer" onclick="goBack()">⬅ Back</p>
+  </div>
+
+  <!-- ADMIN LOGIN -->
+  <div id="adminLogin" class="login-card shadow-lg" style="display:none;">
+    <h3>Admin Login</h3>
+    <div class="mb-2">
+      <input id="adminEmail" type="email" class="form-control" placeholder="Admin Email">
+    </div>
+    <div class="mb-2">
+      <input id="adminPassword" type="password" class="form-control" placeholder="Admin Password">
+    </div>
+    <div class="d-grid gap-2">
+      <button class="btn btn-light" onclick="adminLogin()">Login (password)</button>
+    </div>
+    <p class="mt-3" style="cursor:pointer" onclick="goBack()">⬅ Back</p>
+  </div>
+
+  <!-- CAMERA POPUP (single, unique video) -->
+  <div id="facePopup" class="camera-popup" style="display:none;">
+    <div class="camera-box">
+      <div class="popup-title" id="popupTitle">Align your face with the camera</div>
+      <video id="faceVideo" autoplay muted playsinline></video>
+
+      <div class="mt-3 d-flex justify-content-between">
+        <button id="captureBtn" class="btn btn-success">Capture</button>
+        <button id="cancelBtn" class="btn btn-danger">Cancel</button>
+      </div>
+
+      <p id="popupMsg" class="popup-footer">Loading models...</p>
+    </div>
+  </div>
+
+<script>
+/* ----------------- UI helpers (preserve theme/UI) ----------------- */
+function showEmployeeLogin() {
+  document.getElementById('landingCard').style.display = 'none';
+  document.getElementById('employeeLogin').style.display = 'block';
+  document.getElementById('adminLogin').style.display = 'none';
+}
+function showAdminLogin() {
+  document.getElementById('landingCard').style.display = 'none';
+  document.getElementById('adminLogin').style.display = 'block';
+  document.getElementById('employeeLogin').style.display = 'none';
+}
+function goBack(){
+  document.getElementById('landingCard').style.display = 'block';
+  document.getElementById('employeeLogin').style.display = 'none';
+  document.getElementById('adminLogin').style.display = 'none';
+}
+
+/* ----------------- face-api setup (browser only) ----------------- */
+const MODEL_URL = '/models';
+let currentMode = null; // "register" or "login"
+let videoStream = null;
+
+async function loadFaceModels() {
+  document.getElementById('popupMsg').innerText = 'Loading models... (first time may take a few seconds)';
+  await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+  await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
+  await faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL);
+  document.getElementById('popupMsg').innerText = 'Models loaded';
+}
+
+/* ----------------- open popup (register or login) ----------------- */
+async function openFacePopupForRegister() {
+  const email = document.getElementById('empEmail').value.trim();
+  if (!email) return alert('Enter email first to register face');
+  currentMode = 'register';
+  await openFacePopup();
+}
+
+async function openFacePopupForLogin() {
+  // optional email to narrow search
+  currentMode = 'login';
+  await openFacePopup();
+}
+
+async function openFacePopup() {
+  document.getElementById('facePopup').style.display = 'flex';
+  document.getElementById('popupTitle').innerText = currentMode === 'register' ? 'Register your face' : 'Align your face to login';
+  document.getElementById('popupMsg').innerText = 'Checking models...';
+
+  // load models (if not loaded)
+  if (!faceapi.nets.faceRecognitionNet.params) {
+    try {
+      await loadFaceModels();
+    } catch (err) {
+      console.error('Model load error', err);
+      alert('Cannot load face models. Check /models folder or network.');
+      closeFacePopup();
+      return;
+    }
+  } else {
+    document.getElementById('popupMsg').innerText = 'Models already loaded';
+  }
+
+  // start camera
+  try {
+    videoStream = await navigator.mediaDevices.getUserMedia({ video: { width: 640 } });
+    const video = document.getElementById('faceVideo');
+    video.srcObject = videoStream;
+    await video.play();
+    document.getElementById('popupMsg').innerText = 'Camera started — position your face and press Capture';
+  } catch (err) {
+    console.error('Camera error', err);
+    alert('Cannot access camera. Allow permission and run on localhost or HTTPS.');
+    closeFacePopup();
+    return;
+  }
+}
+
+/* ----------------- capture & process ----------------- */
+document.getElementById('captureBtn').addEventListener('click', async () => {
+  document.getElementById('popupMsg').innerText = 'Detecting face...';
+  const video = document.getElementById('faceVideo');
+
+  const detection = await faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks().withFaceDescriptor();
+
+  if (!detection) {
+    document.getElementById('popupMsg').innerText = 'No face detected — try again';
+    return;
+  }
+
+  const descriptor = Array.from(detection.descriptor);
+
+  if (currentMode === 'register') {
+    const email = document.getElementById('empEmail').value.trim();
+    document.getElementById('popupMsg').innerText = 'Registering face...';
+    try {
+      const res = await fetch('/api/save-face', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ email, descriptor })
+      });
+      const data = await res.json();
+      if (data.success) alert('Face registered successfully for ' + email);
+      else alert('Error registering face: ' + (data.message || 'unknown'));
+    } catch (err) {
+      console.error(err);
+      alert('Network error saving face.');
+    }
+    closeFacePopup();
+    return;
+  }
+
+  if (currentMode === 'login') {
+    document.getElementById('popupMsg').innerText = 'Verifying face...';
+    try {
+      const maybeEmail = document.getElementById('empEmail').value.trim();
+      const fetchUrl = maybeEmail ? `/api/get-face?email=${encodeURIComponent(maybeEmail)}` : '/api/get-face';
+      const res = await fetch(fetchUrl);
+      const db = await res.json(); // { users: [...] }
+      if (!db.users || db.users.length === 0) {
+        alert('No registered faces found to compare.');
+        closeFacePopup();
+        return;
+      }
+      let best = { email: null, distance: Infinity };
+      for (const user of db.users) {
+        if (!user.descriptor || user.descriptor.length !== descriptor.length) continue;
+        const dist = euclideanDistance(descriptor, user.descriptor);
+        if (dist < best.distance) best = { email: user.email, distance: dist };
+      }
+      const threshold = 0.52;
+      if (best.email && best.distance <= threshold) {
+        alert(`Face matched: ${best.email} (distance ${best.distance.toFixed(3)})`);
+        // inform backend and redirect
+        await fetch('/api/face-login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ email: best.email, distance: best.distance })});
+        window.location.href = '/employee';
+      } else {
+        alert('No matching face found. Try again or register your face.');
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Error during face verification.');
+    }
+    closeFacePopup();
+    return;
+  }
+});
+
+document.getElementById('cancelBtn').addEventListener('click', closeFacePopup);
+
+function closeFacePopup(){
+  document.getElementById('facePopup').style.display = 'none';
+  document.getElementById('popupMsg').innerText = '';
+  if (videoStream) {
+    videoStream.getTracks().forEach(t => t.stop());
+    videoStream = null;
+  }
+}
+
+function euclideanDistance(a, b){
+  let s = 0;
+  for (let i=0;i<a.length;i++){
+    const d = a[i] - b[i];
+    s += d*d;
+  }
+  return Math.sqrt(s);
+}
+
+/* ----------------- Minimal password login (keeps your flow) ----------------- */
+async function employeeLogin(){
+  const email = document.getElementById('empEmail').value.trim();
+  const password = document.getElementById('empPassword').value;
+  if (!email || !password) return alert('Enter email and password');
+  try {
+    const res = await fetch('/api/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ email, password })});
+    const data = await res.json();
+    if (data.status === 'success') window.location.href = data.redirect;
+    else alert('Invalid credentials');
+  } catch (err) {
+    console.error(err); alert('Network error');
+  }
+}
+
+async function adminLogin(){
+  const email = document.getElementById('adminEmail').value.trim();
+  const password = document.getElementById('adminPassword').value;
+  if (!email || !password) return alert('Enter email and password');
+  try {
+    const res = await fetch('/api/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ email, password })});
+    const data = await res.json();
+    if (data.status === 'success') window.location.href = data.redirect;
+    else alert('Invalid credentials');
+  } catch (err) {
+    console.error(err); alert('Network error');
+  }
+}
+
+/* On load: nothing heavy — models load on demand */
+window.addEventListener('load', () => {});
+</script>
+
+</body>
+</html>
